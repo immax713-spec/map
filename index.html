@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Карта объектов - Инспекторские точки</title>
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+    <script src="https://api-maps.yandex.ru/2.1/?lang=ru_RU&apikey=52007aca-39bd-4a9c-87ef-4d9b730aeb71" type="text/javascript"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            height: 100vh;
+            overflow: hidden;
+            background: #f0f2f5;
+        }
+
+        .container {
+            display: flex;
+            height: 100vh;
+        }
+
+        .sidebar {
+            width: 400px;
+            background: white;
+            padding: 20px;
+            border-right: 2px solid #dee2e6;
+            overflow-y: auto;
+            box-shadow: 2px 0 10px rgba(0,0,0,0.1);
+        }
+
+        .map-container {
+            flex: 1;
+            position: relative;
+        }
+
+        #map {
+            width: 100%;
+            height: 100%;
+        }
+
+        .header {
+            background: #2c3e50;
+            color: white;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .filter-section {
+            margin-bottom: 20px;
+        }
+
+        .filter-title {
+            font-weight: bold;
+            margin-bottom: 10px;
+            color: #333;
+            font-size: 16px;
+        }
+
+        .checkbox-group {
+            max-height: 200px;
+            overflow-y: auto;
+            border: 1px solid #ddd;
+            padding: 10px;
+            border-radius: 5px;
+            background: white;
+        }
+
+        .checkbox-item {
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+        }
+
+        .checkbox-item input {
+            margin-right: 8px;
+        }
+
+        .color-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 8px;
+            display: inline-block;
+        }
+
+        .inspector-icon {
+            margin-right: 8px;
+            font-size: 16px;
+        }
+
+        .search-box {
+            width: 100%;
+            padding: 10px;
+            margin-bottom: 15px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+
+        .control-buttons {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .control-button {
+            flex: 1;
+            padding: 10px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            background: #3498db;
+            color: white;
+            font-size: 14px;
+        }
+
+        .control-button:hover {
+            background: #2980b9;
+        }
+
+        .stats {
+            background: #34495e;
+            color: white;
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 15px;
+            font-size: 14px;
+            text-align: center;
+        }
+
+        .object-counter {
+            font-weight: bold;
+            color: #3498db;
+        }
+
+        .action-btn {
+            background: #27ae60;
+            color: white;
+            border: none;
+            padding: 8px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-top: 5px;
+            width: 100%;
+        }
+
+        .action-btn:hover {
+            background: #219a52;
+        }
+
+        .action-btn:disabled {
+            background: #95a5a6;
+            cursor: not-allowed;
+        }
+
+        .status-badge {
+            display: inline-block;
+            padding: 3px 8px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: bold;
+            margin: 5px 0;
+            color: white;
+        }
+
+        .status-new { background: #e74c3c; }
+        .status-completed { background: #27ae60; }
+
+        .loading {
+            text-align: center;
+            padding: 20px;
+            color: #7f8c8d;
+        }
+
+        .error {
+            text-align: center;
+            padding: 20px;
+            color: #e74c3c;
+        }
+
+        .refresh-btn {
+            background: #e74c3c;
+            color: white;
+            border: none;
+            padding: 10px;
+            border-radius: 5px;
+            cursor: pointer;
+            width: 100%;
+            margin-bottom: 15px;
+        }
+
+        .refresh-btn:hover {
+            background: #c0392b;
+        }
+
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 15px 20px;
+            border-radius: 5px;
+            color: white;
+            z-index: 1000;
+            font-weight: bold;
+            max-width: 300px;
+        }
+        .notification.success { background: #27ae60; }
+        .notification.error { background: #e74c3c; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Боковая панель с фильтрами -->
+        <div class="sidebar">
+            <div class="header">
+                <h2>🗺️ Карта инспекторских точек</h2>
+                <p>Реальная связь с Google Таблицей</p>
+            </div>
+
+            <button class="refresh-btn" onclick="loadData()">🔄 Обновить данные из таблицы</button>
+
+            <div class="filter-section">
+                <div class="filter-title">🔍 Поиск по номеру точки</div>
+                <input type="text" id="searchInput" class="search-box" placeholder="Введите номер точки..." onkeyup="updateFilters()">
+            </div>
+
+            <div class="control-buttons">
+                <button class="control-button" onclick="showAllFilters()">Показать все</button>
+                <button class="control-button" onclick="hideAllFilters()">Скрыть все</button>
+            </div>
+
+            <div class="filter-section">
+                <div class="filter-title">👤 Фильтр по инспекторам</div>
+                <div class="checkbox-group" id="inspectorsList">
+                    <div class="loading">Загрузка инспекторов...</div>
+                </div>
+            </div>
+
+            <div class="filter-section">
+                <div class="filter-title">📋 Фильтр по спискам</div>
+                <div class="checkbox-group" id="listsList">
+                    <div class="loading">Загрузка списков...</div>
+                </div>
+            </div>
+
+            <div class="filter-section">
+                <div class="checkbox-item">
+                    <input type="checkbox" id="hideCompleted" onchange="updateFilters()">
+                    <label for="hideCompleted">🚫 Скрыть выполненные объекты</label>
+                </div>
+                <div class="checkbox-item">
+                    <input type="checkbox" id="showHidden" onchange="updateFilters()">
+                    <label for="showHidden">👻 Показать скрытые объекты</label>
+                </div>
+            </div>
+
+            <div class="stats">
+                <div>📊 Статистика:</div>
+                <div class="object-counter" id="objectsCounter">Показано: 0 из 0 объектов</div>
+                <div id="completedCounter">Выполнено: 0 объектов</div>
+            </div>
+        </div>
+
+        <!-- Контейнер для карты -->
+        <div class="map-container">
+            <div id="map"></div>
+        </div>
+    </div>
+
+    <script type="text/javascript">
+        // URL твоего Google Apps Script
+        const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyg_aOHtuyujE_en1THb-Mv-kNqe2l2066ihRtBubE9WL435_eunMEUDPsg89WwFXIP/exec';
+
+        // ЦВЕТА И ИКОНКИ ИНСПЕКТОРОВ
+        const INSPECTOR_STYLES = {
+            'Наволокин Андрей Александрович': { color: '#800080', icon: '👨‍💼' },
+            'Поляков Сергей Алексеевич': { color: '#000080', icon: '⭐' },
+            'Лашин Александр Николаевич': { color: '#FF0000', icon: '👨‍💼' },
+            'Джинджолия Леван Раульевич': { color: '#FFC0CB', icon: '🦁' },
+            'Гытлан Роман Валентинович': { color: '#FFA500', icon: '👨‍💼' },
+            'Удалкин Иван Вячеславович': { color: '#C3B091', icon: '👨‍💼' },
+            'Осипенко Юрий Владимирович': { color: '#FF8C00', icon: '👨‍💼' },
+            'Данилов Семен Юрьевич': { color: '#87CEEB', icon: '👨‍💼' },
+            'Терехин Александр Андреевич': { color: '#A52A2A', icon: '👨‍💼' },
+            'Пулатов Алекс Шухратович': { color: '#D3D3D3', icon: '💎' },
+            'Макаров Илья Алексеевич': { color: '#008000', icon: '🥇' },
+            'Куликов Илья Александрович': { color: '#006400', icon: '👨‍💼' },
+            'Шурпаев Нажмутдин Гаджиатаевич': { color: '#0000FF', icon: '👨‍💼' },
+            'Старостин Кирилл Владимирович': { color: '#00FFFF', icon: '👨‍💼' },
+            'Дрозд Александр Викторович': { color: '#FFFF00', icon: '👨‍💼' }
+        };
+
+        let objectsData = [];
+        let map;
+        let objectManager;
+
+        ymaps.ready(init);
+
+        function init() {
+            // Создаем карту
+            map = new ymaps.Map("map", {
+                center: [55.7558, 37.6173],
+                zoom: 10
+            });
+
+            // Менеджер объектов для точек
+            objectManager = new ymaps.ObjectManager({
+                clusterize: true,
+                gridSize: 64,
+                clusterDisableClickZoom: true
+            });
+
+            // Настройка внешнего вида объектов
+            objectManager.objects.options.set('preset', 'islands#dotIcon');
+            objectManager.clusters.options.set('preset', 'islands#invertedGrayClusterIcons');
+
+            // Обработчик клика по объекту
+            objectManager.objects.events.add('click', function (e) {
+                const objectId = e.get('objectId');
+                const object = objectManager.objects.getById(objectId);
+                if (object && !object.properties.completed) {
+                    showCompletionDialog(objectId, object.properties);
+                }
+            });
+
+            map.geoObjects.add(objectManager);
+
+            // Загружаем данные при старте
+            loadData();
+        }
+
+        // Загрузка данных из Google Sheets
+        async function loadData() {
+            showLoading('Загрузка данных из Google Таблицы...');
+            
+            try {
+                const response = await fetch(SCRIPT_URL + '?action=getData');
+                const result = await response.json();
+                
+                if (result.success && result.points) {
+                    objectsData = result.points;
+                    initInterface();
+                    updateMap();
+                    showNotification(`✅ Загружено ${objectsData.length} объектов`, 'success');
+                } else {
+                    showError('Ошибка загрузки: ' + (result.error || 'Неизвестная ошибка'));
+                }
+            } catch (error) {
+                showError('Ошибка подключения. Проверь интернет.');
+                console.error('Ошибка:', error);
+            }
+        }
+
+        function initInterface() {
+            // Получаем уникальных инспекторов из реальных данных
+            const uniqueInspectors = [...new Set(objectsData.map(obj => obj.inspector).filter(Boolean))].sort();
+            
+            // Получаем уникальные списки из реальных данных
+            const uniqueLists = [...new Set(objectsData.map(obj => obj.list).filter(Boolean))].sort();
+
+            // Заполняем список инспекторов с цветами и иконками
+            const inspectorsList = document.getElementById('inspectorsList');
+            inspectorsList.innerHTML = '';
+            
+            uniqueInspectors.forEach(inspector => {
+                const style = INSPECTOR_STYLES[inspector] || { color: '#808080', icon: '👨‍💼' };
+                const surname = inspector.split(' ')[0]; // Берем только фамилию
+                
+                const checkbox = document.createElement('div');
+                checkbox.className = 'checkbox-item';
+                checkbox.innerHTML = `
+                    <input type="checkbox" id="insp_${inspector}" checked onchange="updateFilters()">
+                    <span class="inspector-icon">${style.icon}</span>
+                    <span class="color-dot" style="background-color: ${style.color}"></span>
+                    <label for="insp_${inspector}">${surname}</label>
+                `;
+                inspectorsList.appendChild(checkbox);
+            });
+
+            // Заполняем список списков
+            const listsList = document.getElementById('listsList');
+            listsList.innerHTML = '';
+            
+            uniqueLists.forEach(list => {
+                const checkbox = document.createElement('div');
+                checkbox.className = 'checkbox-item';
+                checkbox.innerHTML = `
+                    <input type="checkbox" id="list_${list}" checked onchange="updateFilters()">
+                    <label for="list_${list}">${list}</label>
+                `;
+                listsList.appendChild(checkbox);
+            });
+        }
+
+        function updateMap() {
+            if (objectsData.length === 0) return;
+
+            // Получаем выбранные фильтры
+            const selectedInspectors = getSelectedInspectors();
+            const selectedLists = getSelectedLists();
+            const hideCompleted = document.getElementById('hideCompleted').checked;
+            const showHidden = document.getElementById('showHidden').checked;
+            const searchNumber = document.getElementById('searchInput').value.toLowerCase();
+
+            // Фильтруем объекты
+            const filteredObjects = objectsData.filter(obj => {
+                // Фильтр по инспекторам
+                if (selectedInspectors.length > 0 && !selectedInspectors.includes(obj.inspector)) {
+                    return false;
+                }
+
+                // Фильтр по спискам
+                if (selectedLists.length > 0 && !selectedLists.includes(obj.list)) {
+                    return false;
+                }
+
+                // Фильтр по выполненным
+                if (hideCompleted && obj.completed) {
+                    return false;
+                }
+
+                // Фильтр по скрытым объектам (без инспектора или выполненные)
+                if (!showHidden && (!obj.inspector || obj.completed)) {
+                    return false;
+                }
+
+                // Фильтр по номеру
+                if (searchNumber && !obj.id.toString().includes(searchNumber)) {
+                    return false;
+                }
+
+                return true;
+            });
+
+            // Создаем GeoJSON объекты
+            const features = filteredObjects.map(obj => {
+                const style = INSPECTOR_STYLES[obj.inspector] || { color: '#808080', icon: '👨‍💼' };
+                
+                // Цвет точки: зеленый если выполнена, цвет инспектора если новая
+                const color = obj.completed ? '#27ae60' : style.color;
+
+                return {
+                    type: 'Feature',
+                    id: obj.id,
+                    geometry: {
+                        type: 'Point',
+                        coordinates: [parseFloat(obj.longitude), parseFloat(obj.latitude)]
+                    },
+                    properties: {
+                        hintContent: `Точка №${obj.id} (${obj.list || 'Без списка'})`,
+                        balloonContent: getBalloonContent(obj, style.icon),
+                        completed: obj.completed,
+                        inspector: obj.inspector,
+                        list: obj.list,
+                        address: obj.address
+                    },
+                    options: {
+                        preset: 'islands#dotIcon',
+                        iconColor: color
+                    }
+                };
+            });
+
+            // Обновляем объекты на карте
+            objectManager.removeAll();
+            objectManager.add({
+                type: 'FeatureCollection',
+                features: features
+            });
+
+            // Обновляем статистику
+            updateStats(filteredObjects);
+
+            // Масштабируем карту чтобы показать все объекты
+            if (features.length > 0) {
+                map.setBounds(objectManager.getBounds(), {
+                    checkZoomRange: true,
+                    zoomMargin: 30
+                });
+            }
+        }
+
+        function getBalloonContent(obj, icon) {
+            const statusBadge = obj.completed ? 
+                '<span class="status-badge status-completed">✅ ВЫПОЛНЕНО</span>' : 
+                '<span class="status-badge status-new">🆕 НОВАЯ</span>';
+
+            const completeButton = obj.completed ? '' : 
+                `<button class="action-btn" onclick="markAsCompleted(${obj.id})">ОТМЕТИТЬ ВЫПОЛНЕННЫМ</button>`;
+
+            return `
+                <div style="padding: 10px; min-width: 250px;">
+                    <h3>${icon} Точка №${obj.id} (${obj.list || 'Без списка'})</h3>
+                    <p><strong>Адрес:</strong> ${obj.address}</p>
+                    <p><strong>Инспектор:</strong> ${obj.inspector || 'Не назначен'}</p>
+                    ${statusBadge}
+                    ${completeButton}
+                </div>
+            `;
+        }
+
+        async function markAsCompleted(objectId) {
+            try {
+                showNotification(`🔄 Отмечаем точку ${objectId}...`, 'success');
+                
+                const response = await fetch(SCRIPT_URL, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        objectId: objectId.toString()
+                    })
+                });
+                
+                const result = await response.json();
+                
+                if (result.success && result.updated) {
+                    // Обновляем локальные данные
+                    const objectIndex = objectsData.findIndex(obj => obj.id == objectId);
+                    if (objectIndex !== -1) {
+                        objectsData[objectIndex].completed = true;
+                    }
+                    
+                    // Обновляем карту
+                    updateMap();
+                    showNotification(`✅ ${result.message}`, 'success');
+                } else {
+                    showNotification('❌ Ошибка: ' + (result.message || 'Объект не найден'), 'error');
+                }
+            } catch (error) {
+                console.error('Ошибка:', error);
+                showNotification('❌ Ошибка подключения. Проверь интернет.', 'error');
+            }
+        }
+
+        function getSelectedInspectors() {
+            const selected = [];
+            const checkboxes = document.querySelectorAll('#inspectorsList input[type="checkbox"]');
+            checkboxes.forEach(checkbox => {
+                if (checkbox.checked) {
+                    selected.push(checkbox.id.replace('insp_', ''));
+                }
+            });
+            return selected;
+        }
+
+        function getSelectedLists() {
+            const selected = [];
+            const checkboxes = document.querySelectorAll('#listsList input[type="checkbox"]');
+            checkboxes.forEach(checkbox => {
+                if (checkbox.checked) {
+                    selected.push(checkbox.id.replace('list_', ''));
+                }
+            });
+            return selected;
+        }
+
+        function updateStats(filteredObjects) {
+            const totalObjects = objectsData.length;
+            const shownObjects = filteredObjects.length;
+            const completedObjects = objectsData.filter(obj => obj.completed).length;
+
+            document.getElementById('objectsCounter').textContent =
+                `Показано: ${shownObjects} из ${totalObjects} объектов`;
+            document.getElementById('completedCounter').textContent =
+                `Выполнено: ${completedObjects} объектов`;
+        }
+
+        function showCompletionDialog(objectId, objectProps) {
+            if (confirm(`Отметить точку ${objectId} как выполненную?\n\nАдрес: ${objectProps.address}`)) {
+                markAsCompleted(objectId);
+            }
+        }
+
+        function updateFilters() {
+            updateMap();
+        }
+
+        function showAllFilters() {
+            const inspectorCheckboxes = document.querySelectorAll('#inspectorsList input[type="checkbox"]');
+            inspectorCheckboxes.forEach(checkbox => checkbox.checked = true);
+            
+            const listCheckboxes = document.querySelectorAll('#listsList input[type="checkbox"]');
+            listCheckboxes.forEach(checkbox => checkbox.checked = true);
+            
+            document.getElementById('hideCompleted').checked = false;
+            document.getElementById('showHidden').checked = false;
+            document.getElementById('searchInput').value = '';
+            updateMap();
+        }
+
+        function hideAllFilters() {
+            const inspectorCheckboxes = document.querySelectorAll('#inspectorsList input[type="checkbox"]');
+            inspectorCheckboxes.forEach(checkbox => checkbox.checked = false);
+            
+            const listCheckboxes = document.querySelectorAll('#listsList input[type="checkbox"]');
+            listCheckboxes.forEach(checkbox => checkbox.checked = false);
+            
+            updateMap();
+        }
+
+        function showLoading(message) {
+            document.getElementById('inspectorsList').innerHTML = `<div class="loading">${message}</div>`;
+            document.getElementById('listsList').innerHTML = `<div class="loading">${message}</div>`;
+        }
+
+        function showError(message) {
+            document.getElementById('inspectorsList').innerHTML = `<div class="error">${message}</div>`;
+            document.getElementById('listsList').innerHTML = `<div class="error">${message}</div>`;
+        }
+
+        function showNotification(message, type = 'success') {
+            // Удаляем предыдущие уведомления
+            const existingNotifications = document.querySelectorAll('.notification');
+            existingNotifications.forEach(note => note.remove());
+            
+            const notification = document.createElement('div');
+            notification.className = `notification ${type}`;
+            notification.textContent = message;
+            
+            document.body.appendChild(notification);
+            
+            // Автоматическое скрытие через 5 секунд
+            setTimeout(() => {
+                if (notification.parentNode) {
+                    notification.remove();
+                }
+            }, 5000);
+        }
+    </script>
+</body>
+</html>
